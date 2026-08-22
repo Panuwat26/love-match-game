@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Love Match: เลือกคู่ รู้ทันธาลัสซีเมีย</title>
+    <!-- โหลดไลบรารีสำหรับการลากวาง (SortableJS) -->
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+
+    <style>
+        :root { --primary: #e91e63; --secondary: #ff4081; --bg-color: #fce4ec; --text-main: #333; --gray-box: #e0e0e0; }
+        body { font-family: 'Sarabun', sans-serif; background-color: var(--bg-color); margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        #app-container {
+            background-color: #fff; width: 100%; max-width: 450px; height: 95vh; max-height: 850px;
+            border-radius: 20px; box-shadow: 0 10px 20px rgba(0,0,0,0.15); display: flex; flex-direction: column; overflow: hidden; position: relative;
+        }
+        
+        /* Top Bar */
+        #top-bar { background-color: var(--primary); color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 14px; }
+        #progress-container { background-color: #eeeeee; height: 6px; width: 100%; position: relative; }
+        #progress-bar { background-color: #4caf50; height: 100%; width: 0%; transition: width 0.3s ease; }
+        
+        /* Content */
+        #content-area { flex: 1; padding: 20px; overflow-y: auto; text-align: center; position: relative; }
+        
+        /* หน้าปกเกม (Cover) */
+        .cover-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url('P1.jpg'); 
+            background-color: #fce4ec; 
+            background-size: cover; background-position: center top;
+            z-index: 10;
+        }
+        
+        /* ปุ่มเริ่มเกม (ล็อกตำแหน่งด้านล่างเสมอ) */
+        .btn-cover {
+            position: absolute;
+            bottom: 50px; 
+            left: 50%;
+            transform: translateX(-50%); 
+            background: linear-gradient(to bottom, #ff6b9d, #e91e63);
+            color: white; border: 3px solid white; border-radius: 50px;
+            padding: 15px 50px; font-size: 26px; font-weight: bold; font-family: 'Sarabun';
+            box-shadow: 0 6px 15px rgba(233, 30, 99, 0.4); cursor: pointer; text-shadow: 1px 1px 2px rgba(0,0,0,0.2); transition: 0.2s;
+            white-space: nowrap; 
+        }
+        .btn-cover:active { transform: translateX(-50%) scale(0.95); }
+
+        /* กล่องรูปภาพปกติ */
+        .img-placeholder { background-color: var(--gray-box); color: #666; font-size: 14px; border: 2px dashed #bdbdbd; border-radius: 12px; display: flex; justify-content: center; align-items: center; flex-direction: column; width: 100%; min-height: 160px; margin-bottom: 15px; font-weight: bold; text-align: center; padding: 15px; box-sizing: border-box; }
+        
+        /* กล่องรูปภาพเคลื่อนไหว 4:3 (แนวนอน) - ลบ padding ออกแล้ว */
+        .anim-4x3 { background-color: #2c3e50; color: white; font-size: 16px; border-radius: 15px; display: flex; justify-content: center; align-items: center; flex-direction: column; width: 100%; aspect-ratio: 4 / 3; margin-bottom: 15px; font-weight: bold; text-align: center; padding: 0px; box-sizing: border-box; box-shadow: 0 6px 12px rgba(0,0,0,0.15); overflow: hidden; position: relative; }
+
+        /* กล่องรูปภาพ 16:9 (จอกว้าง) - ลบ padding ออกแล้ว */
+        .anim-16x9 { background-color: #2c3e50; color: white; font-size: 16px; border-radius: 15px; display: flex; justify-content: center; align-items: center; flex-direction: column; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 15px; font-weight: bold; text-align: center; padding: 0px; box-sizing: border-box; box-shadow: 0 6px 12px rgba(0,0,0,0.15); overflow: hidden; position: relative; }
+        
+        /* ข้อความสถานการณ์ */
+        .story-text { font-size: 15px; line-height: 1.6; color: var(--text-main); text-align: left; margin-bottom: 15px; white-space: pre-line; background: #f9f9f9; padding: 15px; border-radius: 10px; border-left: 4px solid var(--secondary); }
+        .question-text { font-weight: bold; font-size: 16px; color: var(--primary); margin-bottom: 15px; text-align: left; }
+        
+        /* Inputs & Buttons */
+        .input-text { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 10px; font-size: 15px; margin-bottom: 15px; box-sizing: border-box; font-family: 'Sarabun'; }
+        .btn-choice { display: block; width: 100%; padding: 12px; margin-bottom: 10px; background-color: #f5f5f5; color: var(--text-main); border: 2px solid #ddd; border-radius: 10px; font-size: 15px; cursor: pointer; transition: 0.2s; text-align: left; }
+        .btn-choice:active { border-color: var(--secondary); background-color: #fff0f5; }
+        .btn-action { display: inline-block; width: 100%; padding: 14px; margin-top: 5px; background-color: var(--primary); color: white; border: none; border-radius: 25px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        .btn-outline { background-color: transparent; color: var(--primary); border: 2px solid var(--primary); margin-top: 10px; }
+        
+        /* Checkbox */
+        .checkbox-row { display: flex; align-items: center; text-align: left; margin-bottom: 15px; font-size: 15px; }
+        .checkbox-row input { margin-right: 10px; width: 18px; height: 18px; }
+        .chk-item { background: #f9f9f9; border: 2px solid #ddd; padding: 12px; margin-bottom: 8px; border-radius: 8px; display: flex; align-items: flex-start; cursor: pointer; text-align: left; font-size: 14px; color: #333; transition: 0.2s; }
+        .chk-item:hover { border-color: #aaa; }
+        .chk-item input { margin-top: 3px; margin-right: 12px; transform: scale(1.2); cursor: pointer; }
+
+        /* Drag & Drop ทั่วไป */
+        .sortable-list { list-style: none; padding: 0; margin: 0 0 15px 0; text-align: left; }
+        .drag-item { background: white; border: 2px solid #bdbdbd; padding: 12px 10px; margin-bottom: 8px; border-radius: 8px; font-size: 14px; color: #333; cursor: grab; display: flex; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .drag-item:active { cursor: grabbing; border-color: var(--primary); background-color: #fff0f5; }
+        .drag-icon { margin-right: 10px; color: #999; font-size: 18px; }
+        
+        /* Drag Matching 7 Colors Layout (ปรับสมมาตรและชิดซ้าย) */
+        .match-container { display: flex; justify-content: space-between; align-items: flex-start; }
+        .match-colors { width: 28%; display: flex; flex-direction: column; gap: 10px; }
+        .color-ball { height: 55px; margin: 0; border-radius: 25px; display: flex; justify-content: center; align-items: center; font-size: 12px; font-weight: bold; border: 2px solid #ccc; box-sizing: border-box; }
+        
+        .match-list { width: 70%; list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+        .match-item { height: 55px; margin: 0; background: white; border: 1px solid #bdbdbd; border-radius: 8px; font-size: 12px; line-height: 1.3; padding: 0 10px; display: flex; justify-content: flex-start; align-items: center; cursor: grab; text-align: left; box-sizing: border-box; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .match-item:active { cursor: grabbing; border-color: var(--primary); background-color: #fff0f5; }
+
+        /* Modal */
+        #feedback-modal { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); justify-content: center; align-items: center; z-index: 100; }
+        .modal-content { background: white; width: 85%; padding: 25px; border-radius: 15px; text-align: center; }
+        .modal-icon { font-size: 45px; margin-bottom: 10px; }
+        .modal-text { font-size: 15px; line-height: 1.5; margin-bottom: 20px; color: #333; }
+        .modal-btn-row { display: flex; gap: 10px; flex-direction: column; }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <div id="top-bar">
+            <span id="stage-name">หน้าแรก</span>
+            <span id="progress-text">0/6</span>
+        </div>
+        <div id="progress-container"><div id="progress-bar"></div></div>
+        
+        <div id="content-area"></div>
+
+        <div id="feedback-modal">
+            <div class="modal-content">
+                <div id="modal-icon" class="modal-icon">💡</div>
+                <h3 id="modal-title" style="margin-top:0;">คำแนะนำ</h3>
+                <div id="modal-text" class="modal-text">...</div>
+                <div id="modal-buttons" class="modal-btn-row"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let nextTarget = "";
+        
+        let participantId = localStorage.getItem("loveMatch_id") || "";
+        let currentScore = parseInt(localStorage.getItem("loveMatch_score")) || 0; 
+        let savedScene = localStorage.getItem("loveMatch_scene") || "0.0";
+        let startTime = parseInt(localStorage.getItem("loveMatch_startTime")) || 0;
+        let clickCount = parseInt(localStorage.getItem("loveMatch_clicks")) || 0;
+
+        const gameData = {
+            // ================== หน้าเข้าสู่เกมแบบมีปก ==================
+            "0.0": {
+                stage: "หน้าปกเกม", progress: 0,
+                type: "cover_screen", 
+                choices: [ { text: "💕 เริ่มเกม 💕", target: "0.1", isCorrect: null, feedback: "" } ]
+            },
+            "0.1": {
+                stage: "หน้าลงทะเบียน", progress: 0,
+                isAnim: "16x9",
+                imgText: "<img src='logo1.jpg' style='width:100%; height:100%; object-fit:cover;'>",
+                story: "Love Match เลือกคู่ รู้ทันธาลัสซีเมีย\nเรียนรู้ก่อนวางแผนมีบุตร เพื่อการตัดสินใจอย่างมีข้อมูล",
+                type: "start_screen", 
+                choices: [ { text: "เริ่มเรียนรู้", target: "0.2", isCorrect: true, feedback: "เกมนี้เป็นสื่อให้ความรู้ ไม่ใช่การตรวจวินิจฉัย และไม่ตัดสินว่าบุคคลใดควรหรือไม่ควรมีบุตร" } ]
+            },
+            "0.2": {
+                stage: "ข้อตกลงและวิธีเล่น", progress: 0,
+                isAnim: "16x9", // <--- แก้ให้เป็นกรอบ 16:9
+                imgText: "<img src='logo1.jpg' style='width:100%; height:100%; object-fit:cover;'>", // <--- เปลี่ยนชื่อไฟล์รูปภาพให้ตรงกับที่คุณสร้างได้เลยครับ
+                story: "• ใช้รหัส ไม่กรอกชื่อหรือผลตรวจจริง\n• หยุดพักหรือออกได้ทุกเวลา",
+                type: "agreement",
+                choices: [ { text: "ยอมรับและเริ่ม", target: "pre_1.1", feedback: "พร้อมแล้ว ไปเริ่มภารกิจแรกกัน" } ]
+            },
+            
+            // ================== ด่าน 1 ==================
+            "pre_1.1": {
+                stage: "บทนำ: เรื่องราวของสายธาร", progress: 1,
+                isAnim: "4x3", 
+                imgText: "<img src='2026-08-22_11-17-21_Lumina_1.jpg' style='width:100%; height:100%; object-fit:cover;'>",
+                story: "สถานการณ์: สายธาร อายุ 25 ปี กำลังคบหากับต้นฟ้า ทั้งสองคนเริ่มพูดคุยถึงเรื่องการแต่งงานและการสร้างครอบครัวในอนาคต...",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "1.1", isCorrect: null, feedback: "" } ]
+            },
+            "1.1": {
+                stage: "ด่าน 1: โรคหรือพาหะ", progress: 1,
+                isAnim: "16x9",
+                imgText: "<img src='G1.1.jpg' style='width:100%; height:100%; object-fit:cover;'>",
+                story: "",
+                question: "การ์ดใดอธิบาย “พาหะ” ได้เหมาะสมกว่า?",
+                type: "choice",
+                choices: [
+                    { text: "การ์ด A", target: "pre_1.2", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nพาหะไม่ได้หมายถึงผู้ป่วยรุนแรงเสมอไป และการไม่มีอาการไม่ยืนยันว่าไม่เป็นพาหะ" },
+                    { text: "การ์ด B", target: "pre_1.2", isCorrect: true, feedback: "ถูกต้อง\nผู้เป็นพาหะจำนวนมากไม่มีอาการชัดเจน แต่ยังถ่ายทอดยีนได้" },
+                    { text: "ยังไม่แน่ใจ", target: "pre_1.2", isCorrect: false, feedback: "ไม่เป็นไรที่ยังไม่แน่ใจ\nพาหะไม่ได้หมายถึงผู้ป่วยรุนแรงเสมอไป และการไม่มีอาการไม่ยืนยันว่าไม่เป็นพาหะ" }
+                ]
+            },
+            "pre_1.2": {
+                stage: "การถ่ายทอดทางพันธุกรรม", progress: 1,
+                isAnim: "4x3", 
+                imgText: "<img src='2026-08-22_12-10-12_Lumina.gif' style='width:100%; height:100%; object-fit:cover;'>",
+                story: "สถานการณ์: สายธาร: “ถ้าเราอยู่ใกล้คนที่เป็นธาลัสซีเมีย หรือใช้ชีวิตด้วยกันทุกวัน เราจะมีโอกาสเป็นธาลัสซีเมียตามเขาไหมนะ?”",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "1.2", isCorrect: null, feedback: "" } ]
+            },
+            "1.2": {
+                stage: "ด่าน 1: ติดต่อหรือไม่", progress: 1,
+                isAnim: "16x9",
+                imgText: "<img src='G1.2.jpg' style='width:100%; height:100%; object-fit:cover;'>",
+                story: "",
+                question: "ข้อใดทำให้ธาลัสซีเมียถ่ายทอดได้?",
+                type: "choice",
+                choices: [
+                    { text: "การ์ด A (ติดต่อจากการกินข้าว/อยู่ใกล้ผู้ป่วย)", target: "1.3", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nธาลัสซีเมียเป็นความผิดปกติทางพันธุกรรม การอยู่ใกล้ รับประทานอาหาร หรือใช้ชีวิตร่วมกับผู้ป่วย ไม่ทำให้ติดโรค" },
+                    { text: "การ์ด B (ถ่ายทอดผ่านยีน ไม่ติดต่อจากการใช้ชีวิต)", target: "1.3", isCorrect: true, feedback: "ถูกต้อง\nใช่ ธาลัสซีเมียถ่ายทอดผ่านยีน ไม่ติดต่อจากการใช้ชีวิตร่วมกัน" },
+                    { text: "ยังไม่แน่ใจ", target: "1.3", isCorrect: false, feedback: "ไม่เป็นไรที่ยังไม่แน่ใจ\nธาลัสซีเมียเป็นความผิดปกติทางพันธุกรรม การอยู่ใกล้ รับประทานอาหาร หรือใช้ชีวิตร่วมกับผู้ป่วย ไม่ทำให้ติดโรค" }
+                ]
+            },
+            "1.3": {
+                stage: "สรุปด่าน 1", progress: 1,
+                imgText: "[ รูป1.3 ]\n• ธาลัสซีเมียเป็นความผิดปกติทางพันธุกรรม\n• ผู้เป็นพาหะอาจไม่มีอาการ\n• การใช้ชีวิตร่วมกันไม่ทำให้ติดต่อ",
+                story: "ทบทวนสาระสำคัญด่าน 1",
+                type: "choice",
+                choices: [
+                    { text: "ทบทวนด่าน 1 (ย้อนกลับ)", target: "pre_1.1", isCorrect: null, feedback: "" },
+                    { text: "ไปด่าน 2", target: "pre_2.1", isCorrect: true, feedback: "การรู้สถานะพาหะต้องอาศัยการตรวจ ไม่ควรคาดเดาจากรูปลักษณ์หรืออาการเพียงอย่างเดียว" }
+                ]
+            },
+
+            // ================== ด่าน 2 ==================
+            "pre_2.1": {
+                stage: "ด่าน 2: ใครควรรับข้อมูลคัดกรอง", progress: 2,
+                isAnim: "4x3",
+                imgText: "🎥 [ รูป2.1  ]",
+                story: "สถานการณ์: สายธารและต้นฟ้ามีสุขภาพแข็งแรง ไม่มีอาการซีด และไม่เคยตรวจมาก่อน วันหนึ่งเพื่อนพูดว่า “ถ้าเราแข็งแรง ก็คงไม่เป็นพาหะหรอก ไม่ต้องตรวจ”\nสายธารสงสัยว่า “จริงหรือไม่?”",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "2.1", isCorrect: null, feedback: "" } ]
+            },
+            "2.1": {
+                stage: "ด่าน 2: ใครควรรับข้อมูลคัดกรอง", progress: 2,
+                imgText: "[ รูป2.1 ]",
+                story: "",
+                question: "หญิงวัยเจริญพันธุ์ไม่มีอาการซีดและกำลังวางแผนมีบุตร ควรทำอย่างไร?",
+                type: "choice",
+                choices: [
+                    { text: "ไม่ต้องสนใจเพราะไม่มีอาการ", target: "pre_2.2", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nการไม่มีอาการไม่สามารถตัดสถานะพาหะได้ และการรับข้อมูลก่อนตั้งครรภ์ช่วยวางแผนได้มากขึ้น" },
+                    { text: "รับข้อมูลและพิจารณาตรวจคัดกรอง", target: "pre_2.2", isCorrect: true, feedback: "ถูกต้อง\nเหมาะสม ผู้เป็นพาหะอาจไม่มีอาการ การรับข้อมูลก่อนตั้งครรภ์ช่วยเพิ่มเวลาสำหรับการตัดสินใจ" },
+                    { text: "รอให้ตั้งครรภ์ก่อน", target: "pre_2.2", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nการไม่มีอาการไม่สามารถตัดสถานะพาหะได้ และการรับข้อมูลก่อนตั้งครรภ์ช่วยวางแผนได้มากขึ้น" }
+                ]
+            },
+            "pre_2.2": {
+                stage: "ด่าน 2: เมื่อคนหนึ่งเป็นพาหะ", progress: 2,
+                isAnim: "4x3",
+                imgText: "🎥 [ รูป2.2 ]",
+                story: "สถานการณ์: สายธารเข้ารับการตรวจคัดกรอง ผลเบื้องต้นบ่งชี้ว่าเป็นพาหะ ส่วนต้นฟ้ายังไม่เคยตรวจ\nต้นฟ้าถามว่า “ถ้าสายธารเป็นพาหะ แล้วลูกของเราจะเป็นโรคธาลัสซีเมียรุนแรงเลยหรือเปล่า?”",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "2.2", isCorrect: null, feedback: "" } ]
+            },
+            "2.2": {
+                stage: "ด่าน 2: เมื่อคนหนึ่งเป็นพาหะ", progress: 2,
+                imgText: "[ รูป2.2 ]",
+                story: "",
+                question: "ขั้นตอนใดเหมาะสมต่อไป?",
+                type: "choice",
+                choices: [
+                    { text: "สรุปว่าบุตรต้องเป็นโรครุนแรง", target: "pre_2.3", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nผลของคนหนึ่งยังไม่เพียงพอที่จะสรุปความเสี่ยงของคู่ ควรให้คู่รับข้อมูลและตรวจตามแนวทางบริการ" },
+                    { text: "ชวนคู่รับข้อมูลและตรวจคัดกรอง", target: "pre_2.3", isCorrect: true, feedback: "ถูกต้อง\nใช่ ต้องทราบข้อมูลของทั้งคู่จึงประเมินความเสี่ยงได้เหมาะสมขึ้น" },
+                    { text: "ไม่ต้องทำอะไร", target: "pre_2.3", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nผลของคนหนึ่งยังไม่เพียงพอที่จะสรุปความเสี่ยงของคู่ ควรให้คู่รับข้อมูลและตรวจตามแนวทางบริการ" }
+                ]
+            },
+            "pre_2.3": {
+                stage: "ด่าน 2: เส้นทางการคัดกรอง", progress: 2,
+                isAnim: "4x3",
+                imgText: "รูป2.3",
+                story: "สถานการณ์: ทั้งคู่ได้รับคำแนะนำว่า ไม่ควรสรุปความเสี่ยงจากผลเบื้องต้นเพียงอย่างเดียว แต่ควรดำเนินการตามขั้นตอน",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "2.3", isCorrect: null, feedback: "" } ]
+            },
+            "2.3": {
+                stage: "ด่าน 2: เส้นทางการคัดกรอง", progress: 2,
+                imgText: "[ รูป2.3 ]",
+                story: "",
+                question: "ภารกิจ: ลากการ์ดเพื่อเรียงลำดับเส้นทางการคัดกรองให้ถูกต้อง",
+                type: "drag-sort",
+                target: "pre_2.4",
+                correctOrder: "1,2,3,4",
+                correctFeedback: "ถูกต้อง\nลำดับเหมาะสม ผลคัดกรองไม่ใช่ข้อสรุปสุดท้ายเสมอไป",
+                wrongFeedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nลองเริ่มจากรับข้อมูลและตรวจคัดกรอง หากพบความเสี่ยงจึงตรวจเพิ่มเติมและรับคำปรึกษา",
+                items: [
+                    { id: "3", text: "ตรวจเพิ่มเติม/ยืนยันเมื่อมีข้อบ่งชี้" },
+                    { id: "1", text: "รับข้อมูล" },
+                    { id: "4", text: "รับคำปรึกษาและวางแผน" },
+                    { id: "2", text: "ตรวจคัดกรอง" }
+                ]
+            },
+            "pre_2.4": {
+                stage: "ด่าน 2: ปิงปองจราจร 7 สี", progress: 2,
+                isAnim: "4x3",
+                imgText: "รูป2.4",
+                story: "สถานการณ์: สีไม่ได้บอกคุณค่าของบุคคล แต่ช่วยตอบว่าควรทำอะไรต่อ",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "2.4", isCorrect: null, feedback: "" } ]
+            },
+            "2.4": {
+                stage: "ด่าน 2: ปิงปองจราจร 7 สี", progress: 2,
+                imgText: "[ รูป2.4 ]",
+                story: "ภารกิจ: ลากข้อความขวามาเรียงให้ตรงกับความหมายของสีซ้าย",
+                type: "drag-match",
+                target: "pre_3.1",
+                correctOrder: "w,blue,green,y,o,r,purple",
+                correctFeedback: "ถูกต้อง\nเหมาะสม สีนี้สอดคล้องกับข้อมูลที่มีอยู่และขั้นตอนถัดไป\n(สีเป็นเครื่องมือนำทาง ไม่ใช้ตัดสินว่าใครเป็นคู่ที่ดีหรือไม่ดี)",
+                wrongFeedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nลองพิจารณา 2 คำถาม: ข้อมูลครบหรือยัง และต้องตรวจหรือรับคำปรึกษาเพิ่มเติมหรือไม่\n(สีเป็นเครื่องมือนำทาง ไม่ใช้ตัดสินว่าใครเป็นคู่ที่ดีหรือไม่ดี)",
+                colors: [
+                    { id: "w", name: "ขาว", bg: "#ffffff", color: "#000" },
+                    { id: "blue", name: "ฟ้า", bg: "#03a9f4", color: "#fff" },
+                    { id: "green", name: "เขียว", bg: "#4caf50", color: "#fff" },
+                    { id: "y", name: "เหลือง", bg: "#ffeb3b", color: "#000" },
+                    { id: "o", name: "ส้ม", bg: "#ff9800", color: "#fff" },
+                    { id: "r", name: "แดง", bg: "#f44336", color: "#fff" },
+                    { id: "purple", name: "ม่วง", bg: "#9c27b0", color: "#fff" }
+                ],
+                items: [
+                    { id: "r", text: "ได้รับการยืนยันว่าเป็นคู่เสี่ยง" },
+                    { id: "blue", text: "ตรวจแล้ว กำลังรอผล/ข้อมูลไม่ครบ" },
+                    { id: "purple", text: "รับคำปรึกษาและเข้าสู่การวางแผนแล้ว" },
+                    { id: "w", text: "ยังไม่มีข้อมูล/ไม่เคยคัดกรอง" },
+                    { id: "y", text: "คนหนึ่งมีผลบ่งชี้พาหะ อีกคนยังไม่ตรวจ" },
+                    { id: "o", text: "คัดกรองทั้งคู่ผิดปกติ แต่ต้องตรวจเพิ่ม" },
+                    { id: "green", text: "ข้อมูลยังไม่บ่งชี้ว่าเป็นคู่เสี่ยง" }
+                ]
+            },
+
+            // ================== ด่าน 3 ==================
+            "pre_3.1": {
+                stage: "ด่าน 3: ถอดรหัสการถ่ายทอด", progress: 3,
+                isAnim: "4x3",
+                imgText: "รูป3.1",
+                story: "สถานการณ์: สายธารและต้นฟ้ากำลังวางแผนมีบุตร ทั้งคู่ได้รับข้อมูลว่าเป็นพาหะของความผิดปกติที่สัมพันธ์กัน...\n\nก่อนการตั้งครรภ์ สายธารกังวลว่า “ถ้าอยากมีลูกหลายคน แล้วลูกจะมีความผิดปกติหรือไม่?”",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "3.1", isCorrect: null, feedback: "" } ]
+            },
+            "3.1": {
+                stage: "ด่าน 3: ถอดรหัสการถ่ายทอด", progress: 3,
+                imgText: "รูป3.1",
+                story: "",
+                question: "ความเสี่ยงของการตั้งครรภ์แต่ละครั้งควรเข้าใจอย่างไร?",
+                type: "choice",
+                choices: [
+                    { text: "ผลครรภ์ก่อนกำหนดครรภ์ถัดไป", target: "pre_3.2", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nโอกาสทางพันธุกรรมของแต่ละครรภ์เริ่มใหม่ ไม่ได้สะสมหรือชดเชยจากครั้งก่อน" },
+                    { text: "แต่ละครรภ์มีโอกาสใหม่ตามยีนของคู่", target: "pre_3.2", isCorrect: true, feedback: "ถูกต้อง\nความน่าจะเป็นเกิดใหม่ในแต่ละครรภ์ ผลครั้งก่อนใช้ทำนายผลครั้งถัดไปแบบแน่นอนไม่ได้" }
+                ]
+            },
+            "pre_3.2": {
+                stage: "ด่าน 3: ไม่ใช่พาหะทุกคู่มีความเสี่ยงเท่ากัน", progress: 3,
+                isAnim: "4x3",
+                imgText: "รูป3.2",
+                story: "สถานการณ์: สายธารจึงถามว่า “ถ้าเราทั้งคู่เป็นพาหะ แสดงว่าลูกของเราจะต้องเป็นโรคธาลัสซีเมียชนิดรุนแรงแน่นอนหรือไม่?”",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "3.2", isCorrect: null, feedback: "" } ]
+            },
+            "3.2": {
+                stage: "ด่าน 3: ไม่ใช่พาหะทุกคู่มีความเสี่ยงเท่ากัน", progress: 3,
+                imgText: "รูป3.2",
+                story: "",
+                question: "หากทั้งสองคนเป็นพาหะ สามารถสรุปทันทีหรือไม่ว่าบุตรจะเป็นโรครุนแรง?",
+                type: "choice",
+                choices: [
+                    { text: "สรุปได้ทันที", target: "pre_3.3", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nการเป็นพาหะมีหลายชนิด ความเสี่ยงของบุตรจึงอาจแตกต่างกัน ไม่ควรสรุปจากคำว่า “พาหะทั้งคู่” เพียงอย่างเดียว" },
+                    { text: "ยังไม่ได้ ต้องดูชนิดยีนและผลตรวจเพิ่มเติม", target: "pre_3.3", isCorrect: true, feedback: "ถูกต้อง\nการเป็นพาหะทั้งคู่ยังไม่เพียงพอที่จะสรุปว่าบุตรจะเป็นโรคชนิดรุนแรง ต้องพิจารณาชนิดยีนและผลตรวจเพิ่มเติม" }
+                ]
+            },
+            "pre_3.3": {
+                stage: "ด่าน 3: กรณีตัวอย่างคู่เสี่ยง", progress: 3,
+                isAnim: "4x3",
+                imgText: "รูป3.3",
+                story: "สถานการณ์: หลังจากตรวจครบตามขั้นตอน ทั้งคู่ได้รับการอธิบายว่า “ผลตรวจยืนยันว่าทั้งสองคนเป็นคู่ที่มีความเสี่ยงต่อการมีบุตรเป็นโรคธาลัสซีเมียชนิดรุนแรง”",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "3.3", isCorrect: null, feedback: "" } ]
+            },
+            "3.3": {
+                stage: "ด่าน 3: กรณีตัวอย่างคู่เสี่ยง", progress: 3,
+                imgText: "รูป3.3",
+                story: "",
+                question: "สถานการณ์นี้อยู่สีใด และทางเลือกแรกที่เหมาะสมที่สุดคืออะไร?",
+                type: "choice",
+                choices: [
+                    { text: "สีแดง + รับคำปรึกษาและข้อมูลทางเลือก", target: "pre_4.1", isCorrect: true, feedback: "ถูกต้อง\nสถานะสีแดงหมายถึงได้รับการยืนยันว่าเป็นคู่เสี่ยง ขั้นตอนต่อไปคือรับคำปรึกษาและข้อมูลทางเลือกโดยไม่บังคับการตัดสินใจ" },
+                    { text: "สีส้ม + สรุปเอง", target: "pre_4.1", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nแยกผลคัดกรองที่ยังรอยืนยัน (สีส้ม) ออกจากคู่เสี่ยงที่ยืนยันแล้ว (สีแดง)" },
+                    { text: "สีเขียวเข้ม + ไม่ต้องทำอะไร", target: "pre_4.1", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nแยกผลคัดกรองที่ยังรอยืนยัน (สีส้ม) ออกจากคู่เสี่ยงที่ยืนยันแล้ว (สีแดง)" }
+                ]
+            },
+
+            // ================== ด่าน 4 ==================
+            "pre_4.1": {
+                stage: "ด่าน 4: อ่านผลอย่างระมัดระวัง", progress: 4,
+                isAnim: "4x3",
+                imgText: "รูป4.1",
+                story: "สถานการณ์: สายธารกังวลและถามว่า “แสดงว่าเราสองคนเป็นคู่ที่มีความเสี่ยงแน่นอนแล้วใช่ไหม?”",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "4.1", isCorrect: null, feedback: "" } ]
+            },
+            "4.1": {
+                stage: "ด่าน 4: อ่านผลอย่างระมัดระวัง", progress: 4,
+                imgText: "รูป4.1",
+                story: "",
+                question: "ข้อความและสีใดเหมาะสมที่สุด?",
+                type: "choice",
+                choices: [
+                    { text: "สีแดง: ยืนยันแล้ว", target: "pre_4.2", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nควรแยกผลคัดกรองที่ยังรอยืนยัน (สีส้ม) ออกจากคู่เสี่ยงที่ยืนยันแล้ว (สีแดง)" },
+                    { text: "สีส้ม: ต้องตรวจเพิ่มเติมและรับคำอธิบาย", target: "pre_4.2", isCorrect: true, feedback: "ถูกต้อง\nสีส้มหมายถึงผลคัดกรองของทั้งคู่ผิดปกติ แต่ยังต้องตรวจเพิ่มเติมก่อนสรุป" },
+                    { text: "สีเขียวอ่อน: ไม่ต้องทำอะไร", target: "pre_4.2", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nควรแยกผลคัดกรองที่ยังรอยืนยัน (สีส้ม) ออกจากคู่เสี่ยงที่ยืนยันแล้ว (สีแดง)" }
+                ]
+            },
+            "pre_4.2": {
+                stage: "ด่าน 4: เตรียมคำถามก่อนรับคำปรึกษา", progress: 4,
+                isAnim: "4x3",
+                imgText: "รูป4.2",
+                story: "สถานการณ์: ก่อนเข้ารับคำปรึกษา สายธารคิดว่าควรเตรียมคำถามอะไรไว้บ้าง เพื่อให้เข้าใจผลตรวจและนำข้อมูลไปใช้วางแผนได้",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "4.2", isCorrect: null, feedback: "" } ]
+            },
+            "4.2": {
+                stage: "ด่าน 4: เตรียมคำถามก่อนรับคำปรึกษา", progress: 4,
+                imgText: "รูป4.2",
+                story: "",
+                question: "เลือกคำถามที่ช่วยตัดสินใจ (เลือก 2-3 ข้อ)",
+                type: "multi-select",
+                target: "pre_4.3",
+                feedback: "ยอดเยี่ยมครับ!\nคำถามเหล่านี้ช่วยให้การปรึกษาเป็นระบบ ผู้รับบริการมีสิทธิขอคำอธิบายจนเข้าใจและตัดสินใจโดยสมัครใจ",
+                items: [
+                    { id: "q1", text: "1. ผลตรวจของเราหมายความว่าอย่างไร? เราเป็นพาหะชนิดใด?" },
+                    { id: "q2", text: "2. เราต้องตรวจอะไรเพิ่มเติมบ้าง? ตรวจที่ไหน? เมื่อไหร่?" },
+                    { id: "q3", text: "3. หากตั้งครรภ์ ความเสี่ยงที่จะมีบุตรเป็นโรคชนิดรุนแรงเท่าไร?" },
+                    { id: "q4", text: "4. มีทางเลือกอะไรบ้างในการวางแผนมีบุตร? แต่ละทางเลือกเป็นอย่างไร?" },
+                    { id: "q5", text: "5. แต่ละทางเลือกใช้ระยะเวลาและมีขั้นตอนอย่างไรบ้าง?" },
+                    { id: "q6", text: "6. มีค่าใช้จ่ายประมาณเท่าไร และสิทธิการรักษาที่เกี่ยวข้องคืออะไร?" }
+                ]
+            },
+            "pre_4.3": {
+                stage: "ด่าน 4: สื่อสารกับคู่โดยไม่ตีตรา", progress: 4,
+                isAnim: "4x3",
+                imgText: "รูป4.3",
+                story: "สถานการณ์: ต้นฟ้ารู้สึกกังวลและพูดขึ้นว่า “ถ้าผลตรวจของเรามีความเสี่ยง แบบนี้ใครเป็นคนทำให้เกิดปัญหากันนะ?”",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "4.3", isCorrect: null, feedback: "" } ]
+            },
+            "4.3": {
+                stage: "ด่าน 4: สื่อสารกับคู่โดยไม่ตีตรา", progress: 4,
+                imgText: "รูป4.3",
+                story: "",
+                question: "ประโยคใดเหมาะสมที่สุด?",
+                type: "choice",
+                choices: [
+                    { text: "เป็นความผิดของใครคนหนึ่ง", target: "pre_5.1", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nหลีกเลี่ยงถ้อยคำกล่าวโทษหรือปิดบังข้อมูลจากคู่ ควรสื่อสารอย่างเคารพและเป็นส่วนตัว" },
+                    { text: "เรามารับข้อมูลและพิจารณาทางเลือกร่วมกัน", target: "pre_5.1", isCorrect: true, feedback: "ดีมาก\nสถานะพาหะไม่ใช่ความผิดของใคร การสื่อสารที่ไม่กล่าวโทษช่วยการตัดสินใจร่วมกัน" },
+                    { text: "ไม่ควรบอกใครรวมทั้งคู่", target: "pre_5.1", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nหลีกเลี่ยงถ้อยคำกล่าวโทษหรือปิดบังข้อมูลจากคู่ ควรสื่อสารอย่างเคารพและเป็นส่วนตัว" }
+                ]
+            },
+
+            // ================== ด่าน 5 ==================
+            "pre_5.1": {
+                stage: "ด่าน 5: หลักการให้คำปรึกษา", progress: 5,
+                isAnim: "4x3",
+                imgText: "รูป5.1",
+                story: "สถานการณ์: หลังจากฟังข้อมูลแล้ว ต้นฟ้าถามว่า “แล้วเราควรเลือกทางไหนครับ พี่ช่วยตัดสินใจให้เราได้ไหม ?”\nบุคลากรสุขภาพจึงอธิบายว่า บทบาทของผู้ให้คำปรึกษาควรเป็นอย่างไร",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "5.1", isCorrect: null, feedback: "" } ]
+            },
+            "5.1": {
+                stage: "ด่าน 5: หลักการให้คำปรึกษา", progress: 5,
+                imgText: "รูป5.1",
+                story: "",
+                question: "บทบาทของบุคลากรสุขภาพควรเป็นอย่างไร?",
+                type: "choice",
+                choices: [
+                    { text: "ตัดสินใจแทน", target: "pre_5.2", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nเป้าหมายไม่ใช่การบังคับหรือทำให้กลัว แต่คือช่วยให้ตัดสินใจอย่างมีข้อมูล" },
+                    { text: "ให้ข้อมูลที่สมดุล ชี้แจงทางเลือก และเคารพการตัดสินใจ", target: "pre_5.2", isCorrect: true, feedback: "ถูกต้อง\nการให้คำปรึกษาควรไม่ชี้นำ ให้ข้อมูลครบ และเคารพค่านิยมของผู้รับบริการ" },
+                    { text: "ทำให้กลัวเพื่อให้ตรวจ", target: "pre_5.2", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nเป้าหมายไม่ใช่การบังคับหรือทำให้กลัว แต่คือช่วยให้ตัดสินใจอย่างมีข้อมูล" }
+                ]
+            },
+            "pre_5.2": {
+                stage: "ด่าน 5: ทางเลือกขึ้นกับบริบท", progress: 5,
+                isAnim: "4x3",
+                imgText: "รูป5.2",
+                story: "สถานการณ์: บุคลากรสุขภาพกล่าวว่า “ข้อมูลและทางเลือกที่เหมาะสมอาจแตกต่างกันในแต่ละคู่ สิ่งสำคัญคือทั้งคู่ควรนำข้อมูลที่ได้รับมาพิจารณาร่วมกับความพร้อมและบริบทของตนเอง”\n\nสายธารจึงมองไปที่ ลูกปิงปองสีดำ ซึ่งหมายถึง “เข้าสู่การวางแผนเฉพาะคู่”",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "5.2", isCorrect: null, feedback: "" } ]
+            },
+            "5.2": {
+                stage: "ด่าน 5: ทางเลือกขึ้นกับบริบท", progress: 5,
+                imgText: "รูป5.2",
+                story: "",
+                question: "ข้อใดสะท้อนสถานะสีดำและการวางแผนที่เหมาะสม ?",
+                type: "choice",
+                choices: [
+                    { text: "ทุกคู่ต้องเลือกเหมือนกัน", target: "pre_5.3", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nไม่มีคำตอบเดียวที่เหมาะกับทุกคู่ สีดำย้ำการวางแผนหลังได้รับข้อมูลและคำปรึกษา" },
+                    { text: "ได้รับคำปรึกษาแล้วและแต่ละคู่พิจารณาทางเลือกตามบริบทโดยสมัครใจ", target: "pre_5.3", isCorrect: true, feedback: "ถูกต้อง\nสีดำหมายถึงเข้าสู่การวางแผนเฉพาะคู่แล้ว ไม่ได้หมายถึงผลดีหรือผลร้าย และการตัดสินใจอาจแตกต่างกันได้" }
+                ]
+            },
+            "pre_5.3": {
+                stage: "ด่าน 5: การรักษาความลับ", progress: 5,
+                isAnim: "4x3",
+                imgText: "รูป5.3",
+                story: "สถานการณ์: ต่อมาเพื่อนของสายธารถามว่า “ได้ยินว่าพวกเธอไปตรวจธาลัสซีเมียมา ผลตรวจเป็นอย่างไรบ้าง? ส่งผลตรวจมาให้ดูหน่อยได้ไหม จะได้ช่วยกันดู”",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "5.3", isCorrect: null, feedback: "" } ]
+            },
+            "5.3": {
+                stage: "ด่าน 5: การรักษาความลับ", progress: 5,
+                imgText: "รูป5.3",
+                story: "",
+                question: "ควรจัดการผลตรวจอย่างไร?",
+                type: "choice",
+                choices: [
+                    { text: "เผยแพร่ในกลุ่มสนทนา", target: "pre_6.1", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nไม่ควรเผยแพร่ผลตรวจในพื้นที่สาธารณะหรือใช้เพื่อตีตรา" },
+                    { text: "เก็บเป็นข้อมูลสุขภาพส่วนบุคคลและเปิดเผยตามความยินยอม/ข้อกำหนด", target: "pre_6.1", isCorrect: true, feedback: "ถูกต้อง\nข้อมูลพันธุกรรมเป็นข้อมูลสุขภาพที่ควรได้รับการคุ้มครอง" }
+                ]
+            },
+
+            // ================== ด่าน 6 ==================
+            "pre_6.1": {
+                stage: "ด่าน 6: สถานการณ์สรุป", progress: 6,
+                isAnim: "4x3",
+                imgText: "รูป6.1",
+                story: "สถานการณ์: สายธารจึงถามว่า “ถ้าเรายังไม่มีอาการและยังไม่เคยตรวจ เราควรเริ่มต้นอย่างไร และควรติดตามเส้นทางต่อไปแบบไหน?”",
+                type: "choice",
+                choices: [ { text: "ไปดูกันต่อ ➔", target: "6.1", isCorrect: null, feedback: "" } ]
+            },
+            "6.1": {
+                stage: "ด่าน 6: สถานการณ์สรุป", progress: 6,
+                imgText: "รูป6.1",
+                story: "",
+                question: "เลือกเส้นทางที่เหมาะสมที่สุด",
+                type: "choice",
+                choices: [
+                    { text: "ขาว -> รอจนมีอาการ", target: "6.2.1", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nเริ่มจากรับข้อมูลและคัดกรอง จากนั้นใช้สีตามสถานะข้อมูล ไม่ข้ามจากสีขาวไปสรุปผลทันที" },
+                    { text: "ขาว -> รับข้อมูล/คัดกรอง -> จำแนกตามข้อมูล -> รับคำปรึกษาเมื่อจำเป็น", target: "6.2.1", isCorrect: true, feedback: "ถูกต้อง\nครบถ้วน สีช่วยติดตามว่าข้อมูลอยู่ขั้นใดและควรดำเนินการอะไรต่อ โดยไม่ใช้ตัดสินคุณค่าของบุคคล" },
+                    { text: "ขาว -> สรุปว่าไม่มีความเสี่ยง", target: "6.2.1", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nเริ่มจากรับข้อมูลและคัดกรอง จากนั้นใช้สีตามสถานะข้อมูล ไม่ข้ามจากสีขาวไปสรุปผลทันที" }
+                ]
+            },
+
+            // ================== ตรวจความเข้าใจ 5 ข้อ ==================
+            "6.2.1": {
+                stage: "ตรวจความเข้าใจ (ข้อ 1/5)", progress: 6,
+                imgText: "[ ตรวจความเข้าใจข้อที่ 1 ]",
+                story: "มาดูกันว่าเราจำเรื่องสำคัญจากการเดินทางครั้งนี้ได้แค่ไหน",
+                question: "ข้อ 1: พาหะอาจไม่มีอาการ?",
+                type: "choice",
+                choices: [
+                    { text: "ถูก", target: "6.2.2", isCorrect: true, feedback: "ถูกต้อง\nผู้เป็นพาหะอาจไม่มีอาการ หรือมีอาการเพียงเล็กน้อย" },
+                    { text: "ผิด", target: "6.2.2", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nผู้เป็นพาหะอาจไม่มีอาการ หรือมีอาการเพียงเล็กน้อยได้ครับ" },
+                    { text: "ไม่แน่ใจ", target: "6.2.2", isCorrect: false, feedback: "ไม่เป็นไรที่ยังไม่แน่ใจ\nผู้เป็นพาหะอาจไม่มีอาการ หรือมีอาการเพียงเล็กน้อยได้ครับ" }
+                ]
+            },
+            "6.2.2": {
+                stage: "ตรวจความเข้าใจ (ข้อ 2/5)", progress: 6,
+                imgText: "[ ตรวจความเข้าใจข้อที่ 2 ]",
+                story: "มาดูกันว่าเราจำเรื่องสำคัญจากการเดินทางครั้งนี้ได้แค่ไหน",
+                question: "ข้อ 2: ธาลัสซีเมียไม่ใช่โรคติดต่อ?",
+                type: "choice",
+                choices: [
+                    { text: "ถูก", target: "6.2.3", isCorrect: true, feedback: "ถูกต้อง\nธาลัสซีเมียเป็นโรคทางพันธุกรรม ไม่ใช่โรคติดต่อ" },
+                    { text: "ผิด", target: "6.2.3", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nธาลัสซีเมียเป็นโรคทางพันธุกรรม ไม่ใช่โรคติดต่อครับ" },
+                    { text: "ไม่แน่ใจ", target: "6.2.3", isCorrect: false, feedback: "ไม่เป็นไรที่ยังไม่แน่ใจ\nธาลัสซีเมียเป็นโรคทางพันธุกรรม ไม่ใช่โรคติดต่อครับ" }
+                ]
+            },
+            "6.2.3": {
+                stage: "ตรวจความเข้าใจ (ข้อ 3/5)", progress: 6,
+                imgText: "[ ตรวจความเข้าใจข้อที่ 3 ]",
+                story: "มาดูกันว่าเราจำเรื่องสำคัญจากการเดินทางครั้งนี้ได้แค่ไหน",
+                question: "ข้อ 3: ผลคัดกรองอาจต้องตรวจต่อ?",
+                type: "choice",
+                choices: [
+                    { text: "ถูก", target: "6.2.4", isCorrect: true, feedback: "ถูกต้อง\nผลคัดกรองผิดปกติ (สีส้ม) ต้องตรวจเพิ่มเติมก่อนสรุปผล" },
+                    { text: "ผิด", target: "6.2.4", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nผลคัดกรองที่ผิดปกติยังไม่ใช่ผลสรุป ต้องตรวจยืนยันเพิ่มครับ" },
+                    { text: "ไม่แน่ใจ", target: "6.2.4", isCorrect: false, feedback: "ไม่เป็นไรที่ยังไม่แน่ใจ\nผลคัดกรองผิดปกติ (สีส้ม) ต้องตรวจเพิ่มเติมก่อนสรุปผลครับ" }
+                ]
+            },
+            "6.2.4": {
+                stage: "ตรวจความเข้าใจ (ข้อ 4/5)", progress: 6,
+                imgText: "[ ตรวจความเข้าใจข้อที่ 4 ]",
+                story: "มาดูกันว่าเราจำเรื่องสำคัญจากการเดินทางครั้งนี้ได้แค่ไหน",
+                question: "ข้อ 4: ชนิดยีนมีผลต่อความเสี่ยง?",
+                type: "choice",
+                choices: [
+                    { text: "ถูก", target: "6.2.5", isCorrect: true, feedback: "ถูกต้อง\nการเป็นพาหะมีหลายชนิด ความเสี่ยงของบุตรจึงอาจแตกต่างกัน" },
+                    { text: "ผิด", target: "6.2.5", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nชนิดยีนมีความสำคัญครับ ต้องให้ผู้เชี่ยวชาญประเมิน" },
+                    { text: "ไม่แน่ใจ", target: "6.2.5", isCorrect: false, feedback: "ไม่เป็นไรที่ยังไม่แน่ใจ\nการเป็นพาหะมีหลายชนิด ความเสี่ยงของบุตรจึงอาจแตกต่างกันครับ" }
+                ]
+            },
+            "6.2.5": {
+                stage: "ตรวจความเข้าใจ (ข้อ 5/5)", progress: 6,
+                imgText: "[ ตรวจความเข้าใจข้อที่ 5 ]",
+                story: "มาดูกันว่าเราจำเรื่องสำคัญจากการเดินทางครั้งนี้ได้แค่ไหน",
+                question: "ข้อ 5: คำปรึกษาควรไม่ชี้นำ?",
+                type: "choice",
+                choices: [
+                    { text: "ถูก", target: "6.3", isCorrect: true, feedback: "ถูกต้อง\nคำปรึกษาควรให้ข้อมูลสมดุล ชี้แจงทางเลือก และเคารพการตัดสินใจ" },
+                    { text: "ผิด", target: "6.3", isCorrect: false, feedback: "คำตอบนี้ยังไม่เหมาะสมที่สุด\nการให้คำปรึกษาควรไม่ชี้นำ ให้ข้อมูลครบ และเคารพค่านิยมของผู้รับบริการครับ" },
+                    { text: "ไม่แน่ใจ", target: "6.3", isCorrect: false, feedback: "ไม่เป็นไรที่ยังไม่แน่ใจ\nคำปรึกษาควรให้ข้อมูลสมดุล ชี้แจงทางเลือก และเคารพการตัดสินใจครับ" }
+                ]
+            },
+            "6.3": {
+                stage: "สรุปและจบเกม", progress: 6,
+                imgText: "[ คะแนนความก้าวหน้า ]\n[ สาระ 4 ข้อ: รู้ก่อนวางแผน • ตรวจเพื่อประเมินความเสี่ยง • รับคำปรึกษาเมื่อจำเป็น • ตัดสินใจโดยสมัครใจและไม่ตีตรา ]",
+                story: "ขอบคุณที่เรียนรู้ คะแนนในเกมไม่ใช่ผลตรวจสุขภาพ หากต้องการข้อมูลเฉพาะบุคคล โปรดติดต่อหน่วยบริการสุขภาพ",
+                type: "end_screen",
+                choices: [
+                    { text: "จบเกม / กลับสู่หน้าแรก", target: "0.0", isCorrect: null, feedback: "" },
+                    { text: "ทบทวนด่าน (เริ่มใหม่)", target: "0.0", isCorrect: null, feedback: "" }
+                ]
+            }
+        };
+
+        function renderScene(sceneKey) {
+            const scene = gameData[sceneKey];
+            
+            // จัดการซ่อน/แสดง แถบด้านบนสำหรับหน้าปกเกม (0.0)
+            if (scene.type === "cover_screen") {
+                document.getElementById("top-bar").style.display = "none";
+                document.getElementById("progress-container").style.display = "none";
+                document.getElementById("content-area").style.padding = "0"; 
+                
+                let html = `
+                    <div class="cover-screen">
+                        <button class="btn-cover" onclick="handleChoice('${sceneKey}', 0)">${scene.choices[0].text}</button>
+                    </div>
+                `;
+                document.getElementById("content-area").innerHTML = html;
+                return; 
+            } else {
+                // สำหรับด่านปกติ ให้เปิดแสดงแถบด้านบนกลับมา
+                document.getElementById("top-bar").style.display = "flex";
+                document.getElementById("progress-container").style.display = "block";
+                document.getElementById("content-area").style.padding = "20px";
+            }
+            
+            // บันทึกความจำลง Local Storage (ถ้าไม่ใช่หน้าแรกๆ)
+            if(sceneKey !== "0.0" && sceneKey !== "0.1") {
+                localStorage.setItem("loveMatch_scene", sceneKey);
+            }
+            
+            document.getElementById("stage-name").innerText = scene.stage;
+            document.getElementById("progress-text").innerText = `${scene.progress}/6`;
+            document.getElementById("progress-bar").style.width = (scene.progress / 6 * 100) + "%";
+
+            let html = ``;
+            
+            // สร้างกล่องสัดส่วนตามที่กำหนดในด่าน
+            if (scene.isAnim === "4x3") {
+                html += `<div class="anim-4x3">${scene.imgText.replace(/\n/g, '<br>')}</div>`;
+            } else if (scene.isAnim === "16x9") {
+                html += `<div class="anim-16x9">${scene.imgText.replace(/\n/g, '<br>')}</div>`;
+            } else {
+                html += `<div class="img-placeholder">${scene.imgText.replace(/\n/g, '<br>')}</div>`;
+            }
+            
+            if (sceneKey === "6.3") {
+                html += `<div style="background:#e91e63; color:white; padding:15px; border-radius:10px; margin-bottom:15px; font-weight:bold; font-size:18px;">คะแนนรวมของคุณ: ${currentScore} คะแนน 🏆</div>`;
+            }
+            
+            // ข้อความเนื้อเรื่อง และ คำถาม
+            if(scene.story !== "") {
+                html += `<div class="story-text">${scene.story.replace(/\n/g, '<br>')}</div>`;
+            }
+            if(scene.question) {
+                html += `<div class="question-text">${scene.question}</div>`;
+            }
+
+            if (scene.type === "start_screen") {
+                html += `
+                    <div style="text-align: left; margin-bottom:10px;"><b>รหัสผู้เข้าร่วม:</b></div>
+                    <input type="text" id="participant-input" class="input-text" placeholder="กรุณากรอกรหัสของคุณ" value="${participantId}">
+                `;
+                scene.choices.forEach((choice, index) => {
+                    html += `<button class="btn-action" onclick="startGame('${sceneKey}', ${index})">${choice.text}</button>`;
+                });
+            }
+            else if (scene.type === "choice" || scene.type === "end_screen") {
+                scene.choices.forEach((choice, index) => {
+                    html += `<button class="btn-choice" onclick="handleChoice('${sceneKey}', ${index})">${choice.text}</button>`;
+                });
+                
+                if(scene.type === "end_screen") {
+                    sendDataToGoogleSheets();
+                }
+            }
+            else if (scene.type === "agreement") {
+                html += `
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="chk-agree"> <label for="chk-agree"><b>ฉันอ่านและเข้าใจ</b></label>
+                    </div>
+                    <button class="btn-action" onclick="checkAgreement('${sceneKey}')">ยอมรับและเริ่ม</button>
+                    <button class="btn-action btn-outline" onclick="renderScene('0.1')">ย้อนกลับ</button>
+                `;
+            }
+            else if (scene.type === "multi-select") {
+                html += `<div style="margin-bottom: 15px;">`;
+                scene.items.forEach(item => {
+                    html += `
+                        <label class="chk-item">
+                            <input type="checkbox" class="multi-chk" value="${item.id}" onchange="updateMultiSelectBtn(this)">
+                            <span>${item.text}</span>
+                        </label>
+                    `;
+                });
+                html += `</div>`;
+                html += `<button id="btn-submit-multi" class="btn-action" onclick="checkMultiSelect('${sceneKey}')">เลือกแล้ว 0 ข้อ (ต้องเลือก 2-3 ข้อ)</button>`;
+            }
+            else if (scene.type === "drag-sort") {
+                html += `<ul id="sortable-list" class="sortable-list">`;
+                scene.items.forEach(item => { html += `<li class="drag-item" data-id="${item.id}"><span class="drag-icon">☰</span>${item.text}</li>`; });
+                html += `</ul>`;
+                html += `<button class="btn-action" onclick="checkDragSort('${sceneKey}')">ตรวจคำตอบ</button>`;
+            }
+            else if (scene.type === "drag-match") {
+                html += `<div class="match-container">
+                            <div class="match-colors">`;
+                scene.colors.forEach(c => { html += `<div class="color-ball" style="background:${c.bg}; color:${c.color};">${c.name}</div>`; });
+                html += `   </div>
+                            <ul id="sortable-7colors" class="match-list">`;
+                scene.items.forEach(item => { html += `<li class="match-item" data-id="${item.id}"><span class="drag-icon">☰</span>${item.text}</li>`; });
+                html += `   </ul>
+                         </div>`;
+                html += `<button class="btn-action" style="margin-top:20px;" onclick="checkDragMatch('${sceneKey}')">ตรวจคำตอบ</button>`;
+            }
+
+            document.getElementById("content-area").innerHTML = html;
+
+            if (scene.type === "drag-sort") {
+                Sortable.create(document.getElementById('sortable-list'), { animation: 150, ghostClass: 'sortable-ghost' });
+            } else if (scene.type === "drag-match") {
+                Sortable.create(document.getElementById('sortable-7colors'), { animation: 150, ghostClass: 'sortable-ghost' });
+            }
+        }
+
+        function updateMultiSelectBtn(element) {
+            const checkboxes = document.querySelectorAll('.multi-chk');
+            let selectedCount = 0;
+            checkboxes.forEach(chk => { if (chk.checked) selectedCount++; });
+            
+            if(selectedCount > 3) {
+                alert("คุณสามารถเลือกได้สูงสุด 3 ข้อครับ");
+                if(element) element.checked = false;
+                selectedCount = 3;
+            }
+            document.getElementById("btn-submit-multi").innerText = `เลือกแล้ว ${selectedCount} ข้อ (ต้องเลือก 2-3 ข้อ)`;
+        }
+
+        function startGame(sceneKey, choiceIndex) {
+            let inputId = document.getElementById("participant-input").value;
+            if(!inputId) {
+                alert("กรุณากรอกรหัสผู้เข้าร่วมก่อนเริ่มเกมครับ");
+                return;
+            }
+            participantId = inputId;
+            startTime = Date.now();
+            clickCount = 0;
+            currentScore = 0;
+            
+            localStorage.setItem("loveMatch_id", participantId);
+            localStorage.setItem("loveMatch_startTime", startTime);
+            localStorage.setItem("loveMatch_score", 0);
+            localStorage.setItem("loveMatch_clicks", 0);
+            
+            const choice = gameData[sceneKey].choices[choiceIndex];
+            showFeedback(choice.target, choice.isCorrect, choice.feedback);
+        }
+
+        function handleChoice(sceneKey, choiceIndex) {
+            const choice = gameData[sceneKey].choices[choiceIndex];
+            
+            // รีเซ็ตเกมถ้ากลับไปหน้าเริ่ม
+            if (choice.target === "0.0" || choice.target === "0.1") {
+                localStorage.removeItem("loveMatch_scene");
+            }
+            
+            showFeedback(choice.target, choice.isCorrect, choice.feedback);
+        }
+
+        function checkAgreement(sceneKey) {
+            const scene = gameData[sceneKey];
+            if(document.getElementById("chk-agree").checked) {
+                showFeedback(scene.choices[0].target, true, scene.choices[0].feedback);
+            } else {
+                alert("กรุณาทำเครื่องหมาย 'ฉันอ่านและเข้าใจ' ก่อนเริ่มครับ");
+            }
+        }
+
+        function checkMultiSelect(sceneKey) {
+            const scene = gameData[sceneKey];
+            const checkboxes = document.querySelectorAll('.multi-chk');
+            let selectedCount = 0;
+            checkboxes.forEach(chk => { if (chk.checked) selectedCount++; });
+
+            if (selectedCount >= 2 && selectedCount <= 3) {
+                showFeedback(scene.target, true, scene.feedback);
+            } else if (selectedCount < 2) {
+                alert("กรุณาเลือกอย่างน้อย 2 ข้อครับ");
+            }
+        }
+
+        function checkDragSort(sceneKey) {
+            const scene = gameData[sceneKey];
+            const items = document.querySelectorAll('.drag-item');
+            let currentOrder = Array.from(items).map(i => i.getAttribute('data-id')).join(',');
+            showFeedback(scene.target, (currentOrder === scene.correctOrder), currentOrder === scene.correctOrder ? scene.correctFeedback : scene.wrongFeedback);
+        }
+
+        function checkDragMatch(sceneKey) {
+            const scene = gameData[sceneKey];
+            const items = document.querySelectorAll('.match-item');
+            let currentOrder = Array.from(items).map(i => i.getAttribute('data-id')).join(',');
+            showFeedback(scene.target, (currentOrder === scene.correctOrder), currentOrder === scene.correctOrder ? scene.correctFeedback : scene.wrongFeedback);
+        }
+
+        function showFeedback(target, isCorrect, feedbackText) {
+            if(feedbackText !== "") {
+                clickCount++;
+                localStorage.setItem("loveMatch_clicks", clickCount);
+            }
+
+            if (isCorrect === null || feedbackText === "") { 
+                renderScene(target); 
+                return; 
+            }
+
+            const modal = document.getElementById("feedback-modal");
+            const btnRow = document.getElementById("modal-buttons");
+            nextTarget = target;
+
+            document.getElementById("modal-text").innerHTML = feedbackText.replace(/\n/g, '<br>');
+            
+            if (isCorrect === true) {
+                currentScore += 1;
+                localStorage.setItem("loveMatch_score", currentScore);
+                
+                document.getElementById("modal-icon").innerText = "✅";
+                document.getElementById("modal-title").innerText = "คำแนะนำ";
+                document.getElementById("modal-title").style.color = "#4caf50";
+                btnRow.innerHTML = `<button class="btn-action" onclick="closeModal(true)">ไปต่อ ➔</button>`;
+            } else {
+                document.getElementById("modal-icon").innerText = "💡";
+                document.getElementById("modal-title").innerText = "ข้อสังเกต";
+                document.getElementById("modal-title").style.color = "#ff9800";
+                btnRow.innerHTML = `
+                    <button class="btn-action btn-outline" onclick="closeModal(false)">↻ ทบทวน (แก้คำตอบ)</button>
+                    <button class="btn-action" onclick="closeModal(true)">ไปต่อ ➔</button>
+                `;
+            }
+            modal.style.display = "flex";
+        }
+
+        function closeModal(proceedToNext) {
+            document.getElementById("feedback-modal").style.display = "none";
+            if(proceedToNext && nextTarget) {
+                renderScene(nextTarget);
+            }
+        }
+        
+        function sendDataToGoogleSheets() {
+            let timeSpent = Math.floor((Date.now() - startTime) / 1000);
+            
+            const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbym_2Gkhgpl0JI9Zp-00naQGoinjXE_4RHdseiW8K_isEaXx-A35kGJbjwcmExo5xlu/exec";
+            
+            const payload = {
+                participantId: participantId,
+                score: currentScore,
+                clickCount: clickCount,
+                timeSpent: timeSpent
+            };
+            
+            fetch(SCRIPT_URL, {
+                method: "POST",
+                mode: "no-cors",
+                headers: {
+                    "Content-Type": "text/plain;charset=utf-8",
+                },
+                body: JSON.stringify(payload)
+            }).then(response => {
+                console.log("ส่งข้อมูลงานวิจัยเรียบร้อยแล้ว");
+            }).catch(error => {
+                console.error("เกิดข้อผิดพลาดในการส่งข้อมูล", error);
+            });
+        }
+
+        renderScene(savedScene);
+
+    </script>
+</body>
+</html>
